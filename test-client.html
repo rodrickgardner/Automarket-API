@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test AutoMarket API</title>
+    <style>
+        body { font-family: Arial; padding: 20px; max-width: 1200px; margin: 0 auto; }
+        h1 { color: #e74c3c; }
+        .container { display: flex; gap: 20px; }
+        .sidebar { width: 250px; background: #f8f9fa; padding: 20px; border-radius: 10px; }
+        .content { flex: 1; }
+        button { padding: 10px; margin: 5px 0; width: 100%; cursor: pointer; background: #3498db; color: white; border: none; border-radius: 5px; }
+        button:hover { background: #2980b9; }
+        input { padding: 8px; margin: 5px 0; width: 100%; border: 1px solid #ddd; border-radius: 5px; }
+        .vehicle { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .featured { background: #fff3cd; border-color: #ffc107; }
+        pre { background: #f4f4f4; padding: 10px; border-radius: 5px; overflow-x: auto; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0; }
+        .stat-card { background: #e74c3c; color: white; padding: 15px; border-radius: 5px; text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>🚗 AutoMarket API Test Client</h1>
+    
+    <div class="container">
+        <div class="sidebar">
+            <h3>GET Requests</h3>
+            <button onclick="loadVehicles()">All Vehicles</button>
+            <button onclick="loadFeatured()">Featured Vehicles</button>
+            <button onclick="loadStats()">Statistics</button>
+            <button onclick="loadLocations()">Locations</button>
+            
+            <h3 style="margin-top: 20px;">Search</h3>
+            <input type="text" id="searchMake" placeholder="Make (e.g., Toyota)">
+            <input type="text" id="searchLocation" placeholder="Location">
+            <input type="number" id="searchMaxPrice" placeholder="Max Price">
+            <button onclick="searchVehicles()">Search</button>
+            
+            <h3 style="margin-top: 20px;">Get by ID</h3>
+            <input type="number" id="vehicleId" placeholder="Vehicle ID">
+            <button onclick="loadVehicleById()">Get Vehicle</button>
+        </div>
+        
+        <div class="content">
+            <div id="loading" style="display: none; text-align: center; padding: 50px;">
+                <div class="spinner" style="border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto;"></div>
+                <p>Loading...</p>
+            </div>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <style>
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+
+    <script>
+        const API_URL = 'http://localhost:3000';
+        
+        async function fetchAPI(url, options = {}) {
+            document.getElementById('loading').style.display = 'block';
+            try {
+                const response = await fetch(url, options);
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Error:', error);
+                return { success: false, error: error.message };
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+        
+        async function loadVehicles() {
+            const data = await fetchAPI(`${API_URL}/api/vehicles`);
+            displayVehicles(data.data);
+        }
+        
+        async function loadFeatured() {
+            const data = await fetchAPI(`${API_URL}/api/featured`);
+            displayVehicles(data.data);
+        }
+        
+        async function loadStats() {
+            const data = await fetchAPI(`${API_URL}/api/stats`);
+            displayStats(data.data);
+        }
+        
+        async function loadLocations() {
+            const data = await fetchAPI(`${API_URL}/api/locations`);
+            displayLocations(data.data);
+        }
+        
+        async function loadVehicleById() {
+            const id = document.getElementById('vehicleId').value;
+            if (!id) return alert('Please enter an ID');
+            const data = await fetchAPI(`${API_URL}/api/vehicles/${id}`);
+            if (data.success) {
+                displayVehicles([data.data]);
+            } else {
+                alert('Error: ' + data.error);
+            }
+        }
+        
+        async function searchVehicles() {
+            const make = document.getElementById('searchMake').value;
+            const location = document.getElementById('searchLocation').value;
+            const maxPrice = document.getElementById('searchMaxPrice').value;
+            
+            let url = `${API_URL}/api/search?`;
+            if (make) url += `make=${make}&`;
+            if (location) url += `location=${location}&`;
+            if (maxPrice) url += `maxPrice=${maxPrice}`;
+            
+            const data = await fetchAPI(url);
+            displayVehicles(data.data);
+        }
+        
+        function displayVehicles(vehicles) {
+            const results = document.getElementById('results');
+            if (!vehicles || vehicles.length === 0) {
+                results.innerHTML = '<p>No vehicles found</p>';
+                return;
+            }
+            
+            results.innerHTML = '<h2>Vehicles</h2>' + vehicles.map(v => `
+                <div class="vehicle ${v.featured ? 'featured' : ''}">
+                    <h3>${v.make} ${v.model} (${v.year})</h3>
+                    <p><strong>Price:</strong> Ksh ${v.price.toLocaleString()}</p>
+                    <p><strong>Location:</strong> ${v.location}</p>
+                    <p><strong>Transmission:</strong> ${v.transmission} | <strong>Fuel:</strong> ${v.fuelType}</p>
+                    <p><strong>Mileage:</strong> ${v.mileage.toLocaleString()} km</p>
+                    <p><strong>ID:</strong> ${v.id} | <strong>Featured:</strong> ${v.featured ? '⭐ Yes' : 'No'}</p>
+                </div>
+            `).join('');
+        }
+        
+        function displayStats(stats) {
+            const results = document.getElementById('results');
+            results.innerHTML = `
+                <h2>Statistics</h2>
+                <div class="stats">
+                    <div class="stat-card">
+                        <h3>${stats.totalVehicles}</h3>
+                        <p>Total Vehicles</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Ksh ${stats.totalValue.toLocaleString()}</h3>
+                        <p>Total Value</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Ksh ${stats.averagePrice.toLocaleString()}</h3>
+                        <p>Average Price</p>
+                    </div>
+                </div>
+                
+                <h3>By Make</h3>
+                <pre>${JSON.stringify(stats.byMake, null, 2)}</pre>
+                
+                <h3>By Location</h3>
+                <pre>${JSON.stringify(stats.byLocation, null, 2)}</pre>
+                
+                <h3>Most Expensive</h3>
+                <p>${stats.mostExpensive?.name} - Ksh ${stats.mostExpensive?.price.toLocaleString()}</p>
+                
+                <h3>Newest</h3>
+                <p>${stats.newest?.name} (${stats.newest?.year})</p>
+            `;
+        }
+        
+        function displayLocations(locations) {
+            const results = document.getElementById('results');
+            results.innerHTML = `
+                <h2>Available Locations</h2>
+                <ul>
+                    ${locations.map(loc => `<li>📍 ${loc}</li>`).join('')}
+                </ul>
+            `;
+        }
+    </script>
+</body>
+</html>
